@@ -1,0 +1,14 @@
+# Binários e objetos
+heat
+heat_cuda
+heat_body
+*.o
+
+# Saídas geradas
+room.txt
+resultados/
+*.png
+
+# Python / sistema
+__pycache__/
+.DS_Store
