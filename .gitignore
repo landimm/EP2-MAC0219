@@ -7,8 +7,18 @@ heat_body
 # Saídas geradas
 room.txt
 resultados/
-*.png
+/*.png
 
 # Python / sistema
 __pycache__/
 .DS_Store
+
+# LaTeX
+relatorio/*.aux
+relatorio/*.log
+relatorio/*.out
+relatorio/*.toc
+relatorio/*.fls
+relatorio/*.fdb_latexmk
+relatorio/*.synctex.gz
+relatorio/main.pdf

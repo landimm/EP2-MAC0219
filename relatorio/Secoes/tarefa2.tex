@@ -1,0 +1,30 @@
+\section{TAREFA 2 --- IMPLEMENTAÇÃO EM CUDA}\label{sec:tarefa2}
+% Responsável: Pessoa 2 (heat_cuda.cu e Makefile)
+% Cada item abaixo corresponde a um subitem pontuado do enunciado.
+
+\subsection{Visão geral da implementação}\label{subsec:t2-visao}
+
+% TODO: organização do heat_cuda.cu, das duas matrizes no device e do Makefile.
+
+\subsection{Rotina de cálculo no host}\label{subsec:t2-host}
+
+% TODO: rotinas de CPU (Jacobi e Gauss-Seidel) mantidas no programa.
+
+\subsection{Verificação entre CPU e GPU}\label{subsec:t2-verif}
+
+% TODO: função compare, tolerância usada e casos testados
+% (n não múltiplo de t, b x t < n, n = 2048).
+
+\subsection{Blocos e grade bidimensionais}\label{subsec:t2-grade}
+
+% TODO: argumentos t e b da linha de comando, kernel com grid-stride loop 2D
+% e como os acessos cobrem toda a malha.
+
+\subsection{Medição de tempo}\label{subsec:t2-tempo}
+
+% TODO: eventos CUDA (cópia host -> device, kernel, cópia device -> host),
+% clock_gettime na CPU e o aquecimento com cudaFree(0).
+
+\subsection{Dificuldades}
+
+% TODO
