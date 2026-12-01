@@ -1,5 +1,32 @@
 # EP2 — MAC0219: Equação de calor com CUDA
 
+## Como editar o relatório
+
+O relatório fica em `relatorio/`. O `main.tex` só junta as partes; o texto vai nos arquivos de `relatorio/Secoes/`:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `introducao.tex` | objetivos e máquina dos experimentos |
+| `tarefa1.tex` | Tarefa 1 (Pessoa 1) |
+| `tarefa2.tex` | Tarefa 2 (Pessoa 2) |
+| `tarefa3.tex` | Tarefa 3 (Pessoa 3) |
+| `Resultados.tex` | experimentos, speedups e efeito do corpo |
+| `conclusao.tex` | conclusão |
+
+- Cada um escreve na seção da sua tarefa, substituindo os comentários `% TODO`.
+- Imagens vão em `relatorio/Secoes/images/` e os gráficos da análise em `relatorio/Secoes/images/analise/`. No `\includegraphics`, o caminho começa em `Secoes/images/...`.
+- Os comentários dos arquivos já trazem modelos de figura, subfigura e tabela para copiar.
+- A capa (nomes e NUSP) fica em `relatorio/Capa/capa.tex`.
+
+Para compilar:
+
+```bash
+cd relatorio
+latexmk -pdf main.tex
+```
+
+O PDF sai em `relatorio/main.pdf` (não vai para o git). Também dá para subir a pasta `relatorio/` no Overleaf e usar `main.tex` como documento principal.
+
 Dividimos o EP em três frentes, mais ou menos uma por tarefa. A Pessoa 1 faz o sequencial e a validação, a Pessoa 2 implementa a versão CUDA, e a Pessoa 3 acrescenta o corpo quente e roda os experimentos.
 
 Este arquivo é o resumo para a gente. Quem for usar um agente de código cola o `plano_EP2.md` (a versão detalhada, com contratos e critérios de aceite) e diz qual pessoa é.
