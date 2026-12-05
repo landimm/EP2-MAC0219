@@ -1,40 +1,11 @@
 \section{TAREFA 1 --- PROGRAMA SEQUENCIAL}\label{sec:tarefa1}
-% Responsável: Pessoa 1 (heat.c)
+Representamos o quarto por $n\times n$ pontos, incluindo as paredes. O interior começa a $0\,^\circ$C e as paredes a $20\,^\circ$C. Na linha $n-1$, fixamos a $100\,^\circ$C os pontos para os quais $3\leq 10j/(n-1)\leq 7$. Essa orientação coloca a lareira no topo do mapa produzido pelo script fornecido.
 
-\subsection{Inicialização do quarto}\label{subsec:t1-init}
+No Jacobi, cada célula interna recebe a média dos quatro vizinhos da matriz anterior. Mantemos as bordas em ambas as matrizes e trocamos os ponteiros após cada passo. Para um número ímpar de passos, copiamos o último resultado de volta à matriz de saída. No Gauss--Seidel percorremos linhas e colunas em ordem crescente, atualizando a própria matriz. Assim, o cálculo já incorpora os valores atualizados da linha anterior e da coluna à esquerda.
 
-% TODO: explicar a função initialize: paredes a 20 °C, lareira a 100 °C e interior inicial a 0 °C,
-% e como a lareira (x de 3 m a 7 m) foi mapeada para índices da matriz.
-
-\subsection{Iteração de Jacobi}\label{subsec:t1-jacobi}
-
-% TODO: explicar a função jacobi_iteration (duas matrizes, troca entre h e g, bordas fixas).
-
-% Exemplo de trecho de código, no mesmo estilo do EP1:
-% \begin{figure}[H]
-%     \vspace{0.3cm}
-%     \begin{verbatim}
-%         ...
-%     \end{verbatim}
-%     \caption{...}
-% \end{figure}
-
-\subsection{Iteração de Gauss-Seidel}\label{subsec:t1-gs}
-
-% TODO: explicar a versão com atualização no lugar (--gs) e por que ela é a referência dos speedups.
-
-\subsection{Verificação}\label{subsec:t1-verif}
-
-% TODO: teste à mão com n = 12 (pontos logo abaixo da lareira após 1 e 2 iterações)
-% e o mapa de calor com n = 100 e 1.000 iterações, comparado com a Figura 3 do enunciado.
-
-% \begin{figure}[H]
-%     \centering
-%     \includegraphics[width=0.7\textwidth]{Secoes/images/mapa_t1.png}
-%     \caption{Mapa de calor gerado com $n = 100$ e 1.000 iterações.}
-%     \label{fig:mapa-t1}
-% \end{figure}
-
-\subsection{Dificuldades}
-
-% TODO
+Para $n=12$, o ponto $(10,6)$ atingiu $25\,^\circ$C no primeiro passo e $37{,}5\,^\circ$C no segundo. Em $(9,6)$, o calor da lareira só chegou no segundo passo, quando a célula atingiu $6{,}25\,^\circ$C. Na malha da Figura~\ref{fig:mapa-t1}, a temperatura mínima após mil passos de Jacobi foi $3{,}013\,^\circ$C. Na célula $(50,50)$ medimos $3{,}681\,^\circ$C com Jacobi e $13{,}681\,^\circ$C com Gauss--Seidel para o mesmo número de passos.
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.62\textwidth]{Secoes/images/mapa_t1.png}
+\caption{Temperaturas após mil iterações de Jacobi na malha de $100\times100$ pontos.}\label{fig:mapa-t1}
+\end{figure}

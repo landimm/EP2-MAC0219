@@ -77,10 +77,10 @@ Cada programa é **independente**: as funções de CPU são copiadas para os `.c
 Seguimos o `heat.c` fornecido. Se ele deixar livre:
 
 - A malha tem **n × n pontos contando as bordas**, num **vetor 1D**: `#define IDX(i, j) ((i) * n + (j))`.
-- `i` é a linha. A linha `i = 0` é a parede superior, a da lareira, e `i = n-1` é a parede inferior.
+- `i` é a linha. A linha `i = n-1` é a parede superior (lareira) e `i = 0` é a inferior.
 - `j` é a coluna (eixo x). A coluna `j = 0` é a parede esquerda e `j = n-1` é a direita.
-- O ponto `(i, j)` fica em `x = j * 10.0 / (n - 1)` e `y_do_topo = i * 10.0 / (n - 1)`, em metros.
-- **Lareira:** os pontos da linha `i = 0` com `3.0 <= x <= 7.0`.
+- O ponto `(i, j)` fica em `x = j * 10.0 / (n - 1)` e `y_do_topo = (n - 1 - i) * 10.0 / (n - 1)`, em metros.
+- **Lareira:** os pontos da linha `i = n-1` com `3.0 <= x <= 7.0`.
 - Os pontos internos são `1 <= i, j <= n-2`.
 
 ### Temperaturas e tipo numérico
@@ -203,7 +203,7 @@ O host chama o kernel `iter` vezes, trocando os ponteiros `h` ↔ `g` entre as c
 ### Critérios de aceite
 
 - [ ] Compila sem warnings com `gcc -O2 -Wall -Wextra`.
-- [ ] Com n = 12, interior a 0 °C, o ponto `(1, 6)` vale **25** após 1 iteração e **37,5** após 2 iterações. O ponto `(2, 6)` vale **6,25** após 2.
+- [ ] Com n = 12, interior a 0 °C, o ponto `(10, 6)` vale **25** após 1 iteração e **37,5** após 2 iterações. O ponto `(9, 6)` vale **6,25** após 2.
 - [ ] Com n = 100 e 1.000 iterações, o mínimo da malha fica perto de **3,0** e o mapa é parecido com a figura do enunciado.
 - [ ] O Gauss-Seidel converge mais rápido: com o mesmo número de iterações, o centro da sala fica mais quente que no Jacobi.
 - [ ] `compare` devolve 0 e aponta a posição certa quando um único ponto é alterado de propósito.
@@ -308,10 +308,10 @@ O host chama o kernel `iter` vezes, trocando os ponteiros `h` ↔ `g` entre as c
 
 Assim que a Pessoa 1 e a Pessoa 2 tiverem uma versão rodando:
 
-1. Rodar n = 12 com 1 iteração e conferir o ponto `(1, 6)`, logo abaixo do meio da lareira: deve dar **25**.
+1. Rodar n = 12 com 1 iteração e conferir o ponto `(10, 6)`, logo abaixo do meio da lareira: deve dar **25**.
    - Se der outro valor, algo está atualizando a matriz no lugar.
-2. Repetir com 2 iterações: `(1, 6)` deve dar **37,5** e `(2, 6)` deve dar **6,25**.
-   - Se `(1, 6)` repetir 25, a troca das matrizes não está acontecendo.
+2. Repetir com 2 iterações: `(10, 6)` deve dar **37,5** e `(9, 6)` deve dar **6,25**.
+   - Se `(10, 6)` repetir 25, a troca das matrizes não está acontecendo.
 3. Rodar com `n = 1000, t = 16` (não múltiplo) e com `b` pequeno (`b × t < n`): os dois devem dar `ok = 1`.
 
 ---

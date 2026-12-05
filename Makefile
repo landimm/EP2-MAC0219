@@ -1,14 +1,17 @@
-TARGET = heat
 CC = gcc
-CFLAGS = -Wall -Wextra -O2
+NVCC ?= nvcc
+CFLAGS ?= -O2 -Wall -Wextra
+CUDA_ARCH ?= native
+NVCCFLAGS ?= -O2 -std=c++11
 
-all: $(TARGET)
+.PHONY: all clean
+all: heat heat_cuda heat_body
 
-$(TARGET): heat.o
-	$(CC) $(CFLAGS) -o $(TARGET) heat.o
+heat: heat.c
+	$(CC) $(CFLAGS) -o $@ $< -lm
 
-heat.o: heat.c
-	$(CC) $(CFLAGS) -c heat.c
+heat_cuda heat_body: %: %.cu
+	$(NVCC) $(NVCCFLAGS) -arch=$(CUDA_ARCH) -o $@ $<
 
 clean:
-	rm -f $(TARGET) heat.o
+	$(RM) heat heat_cuda heat_body

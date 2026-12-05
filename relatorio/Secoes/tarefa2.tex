@@ -1,30 +1,6 @@
 \section{TAREFA 2 --- IMPLEMENTAÇÃO EM CUDA}\label{sec:tarefa2}
-% Responsável: Pessoa 2 (heat_cuda.cu e Makefile)
-% Cada item abaixo corresponde a um subitem pontuado do enunciado.
+Usamos blocos de $t\times t$ threads e uma grade de $b\times b$ blocos. Quando $b=0$, o programa escolhe $\lceil n/t\rceil$ blocos por dimensão. Cada thread começa em um ponto interno determinado por seus índices globais, associando o eixo $x$ às colunas. Ela percorre as duas dimensões com passo $bt$. Isso particiona os índices por resto da divisão e mantém a cobertura mesmo quando $bt<n$. O limite superior exclui as bordas e evita acessos fora da malha.
 
-\subsection{Visão geral da implementação}\label{subsec:t2-visao}
+As duas matrizes da GPU recebem as mesmas condições iniciais. Cada lançamento calcula uma iteração de Jacobi e o host troca os ponteiros antes do próximo lançamento. Os lançamentos ocorrem no mesmo fluxo CUDA, o que preserva a dependência entre iterações.
 
-% TODO: organização do heat_cuda.cu, das duas matrizes no device e do Makefile.
-
-\subsection{Rotina de cálculo no host}\label{subsec:t2-host}
-
-% TODO: rotinas de CPU (Jacobi e Gauss-Seidel) mantidas no programa.
-
-\subsection{Verificação entre CPU e GPU}\label{subsec:t2-verif}
-
-% TODO: função compare, tolerância usada e casos testados
-% (n não múltiplo de t, b x t < n, n = 2048).
-
-\subsection{Blocos e grade bidimensionais}\label{subsec:t2-grade}
-
-% TODO: argumentos t e b da linha de comando, kernel com grid-stride loop 2D
-% e como os acessos cobrem toda a malha.
-
-\subsection{Medição de tempo}\label{subsec:t2-tempo}
-
-% TODO: eventos CUDA (cópia host -> device, kernel, cópia device -> host),
-% clock_gettime na CPU e o aquecimento com cudaFree(0).
-
-\subsection{Dificuldades}
-
-% TODO
+Após inicializar o contexto CUDA, usamos quatro eventos para delimitar as duas cópias de entrada, o conjunto de lançamentos e a cópia de saída. Sincronizamos o último evento antes de consultar os tempos. No host usamos relógio monotônico para os laços de Jacobi e Gauss--Seidel. O programa registra os tempos em milissegundos e compara a GPU com Jacobi ponto a ponto, registrando o maior erro absoluto e suas coordenadas. O limite de aceitação é $10^{-9}$. Os dois tempos de CPU permitem calcular o speedup usando cada referência, incluindo ou excluindo as transferências.

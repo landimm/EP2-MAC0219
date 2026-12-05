@@ -43,7 +43,7 @@ Cada um mexe só nos próprios arquivos. Se precisar de algo de outra pessoa que
 
 ## O que já combinamos
 
-- **Malha:** seguimos o `heat.c` fornecido. Se ele deixar livre, a malha tem n × n pontos contando as bordas, num vetor 1D. A linha 0 é a parede da lareira.
+- **Malha:** seguimos o `heat.c` fornecido. Se ele deixar livre, a malha tem n × n pontos contando as bordas, num vetor 1D. A linha n−1 é a parede da lareira, exibida no topo por show_room.py.
 - **Temperaturas:** paredes a 20 °C, lareira a 100 °C (de 3 m a 7 m na parede de cima) e **interior começando a 0 °C**. Com 0 °C o resultado bate com a figura do enunciado, em que o centro da sala fica mais frio que as paredes.
 - **Tipo numérico:** o mesmo do `heat.c`. Se for livre, `double`.
 - **Linha de comando:** `./heat_cuda n iter t b`. O bloco tem `t × t` threads e a grade tem `b × b` blocos. Com `b = 0`, o programa calcula a grade sozinho.
@@ -126,3 +126,9 @@ Depois testamos com `n` não múltiplo de `t` e com `b` pequeno.
   - a Pessoa 3 organiza as tabelas, figuras e conclusões;
   - a Pessoa 2 confere os tempos;
   - a Pessoa 1 revisa as evidências de corretude e monta o PDF e o ZIP com os fontes, o `Makefile` e os scripts.
+
+## Execução das Tarefas 1 e 2
+
+Usamos índices a partir de zero, n ≥ 2, iter ≥ 0, double e linha n−1 no topo. Em C, a matriz é contígua com uma tabela de ponteiros para manter as assinaturas do esqueleto. No CUDA, o índice é i*n+j. Cada executável é independente. O mapa usa seis casas decimais. A validação interna compara os doubles antes da gravação, com tolerância absoluta de 1e-9.
+
+Na máquina NVIDIA, execute `bash verificar_t1_t2.sh`. O script compila somente estas duas tarefas, compara os mapas dos dois executáveis, testa os casos de aceite e mede as 11 configurações sem corpo com três repetições. Grava o ambiente, o commit, a validação e o CSV em um ZIP identificado no terminal. Para escolher a arquitetura explicitamente, use, por exemplo, `CUDA_ARCH=sm_75 bash verificar_t1_t2.sh` em uma GPU de capacidade 7.5. O padrão do Makefile é native.
