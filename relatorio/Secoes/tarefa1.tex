@@ -1,11 +1,75 @@
 \section{TAREFA 1 --- PROGRAMA SEQUENCIAL}\label{sec:tarefa1}
-Representamos o quarto por $n\times n$ pontos, incluindo as paredes. O interior começa a $0\,^\circ$C e as paredes a $20\,^\circ$C. Na linha $n-1$, fixamos a $100\,^\circ$C os pontos para os quais $3\leq 10j/(n-1)\leq 7$. Essa orientação coloca a lareira no topo do mapa produzido pelo script fornecido.
 
-No Jacobi, cada célula interna recebe a média dos quatro vizinhos da matriz anterior. Mantemos as bordas em ambas as matrizes e trocamos os ponteiros após cada passo. Para um número ímpar de passos, copiamos o último resultado de volta à matriz de saída. No Gauss--Seidel percorremos linhas e colunas em ordem crescente, atualizando a própria matriz. Assim, o cálculo já incorpora os valores atualizados da linha anterior e da coluna à esquerda.
+Esta seção descreve o programa sequencial, desenvolvido no arquivo \texttt{heat.c}. Inicialmente, apresentam-se a representação da malha e a inicialização do quarto; em seguida, a iteração de Jacobi e a de Gauss-Seidel, implementada como referência para os \textit{speedups}; por fim, a verificação dos resultados, com um teste à mão e o mapa de calor produzido pelo programa.
 
-Para $n=12$, o ponto $(10,6)$ atingiu $25\,^\circ$C no primeiro passo e $37{,}5\,^\circ$C no segundo. Em $(9,6)$, o calor da lareira só chegou no segundo passo, quando a célula atingiu $6{,}25\,^\circ$C. Na malha da Figura~\ref{fig:mapa-t1}, a temperatura mínima após mil passos de Jacobi foi $3{,}013\,^\circ$C. Na célula $(50,50)$ medimos $3{,}681\,^\circ$C com Jacobi e $13{,}681\,^\circ$C com Gauss--Seidel para o mesmo número de passos.
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.62\textwidth]{Secoes/images/mapa_t1.png}
-\caption{Temperaturas após mil iterações de Jacobi na malha de $100\times100$ pontos.}\label{fig:mapa-t1}
+\subsection{Representação e inicialização do quarto}\label{subsec:t1-init}
+
+A implementação partiu do arquivo \texttt{heat.c} fornecido, no qual foram completadas as funções \texttt{initialize} e \texttt{jacobi\_iteration}. Nele, o programa recebe pela linha de comando o número $n$ de pontos por dimensão e o número de iterações e, a partir deles, representa o quarto por uma malha de $n\times n$ pontos, com índices de $0$ a $n-1$ e incluindo as paredes; assim, os pontos internos são aqueles em que $1\leq i,j\leq n-2$. Quanto à alocação, tendo em vista que as funções do esqueleto recebem matrizes do tipo \texttt{double **}, os valores foram armazenados em um único vetor contíguo, acompanhado de uma tabela de ponteiros para o início de cada linha. Dessa forma, o acesso \texttt{h[i][j]} continua válido e, ao mesmo tempo, toda a matriz ocupa uma região contínua da memória.
+
+Definida a representação, resta preencher a malha com as condições do problema. Na função \texttt{initialize}, as paredes recebem $20\,^\circ$C, enquanto os pontos internos começam a $0\,^\circ$C. Já a lareira tem sua posição dada em metros, de modo que é preciso convertê-la em índices da malha: para isso, cada coluna $j$ foi associada à posição horizontal $x=10j/(n-1)$, e a lareira passou a corresponder aos pontos da parede superior com $3\leq x\leq 7$, fixados a $100\,^\circ$C. Resta, então, definir qual linha da matriz representa a parede superior. Como o \texttt{show\_room.py} utiliza a opção \texttt{origin="lower"}, a linha $n-1$ da matriz é a que aparece no topo da imagem e, por isso, a lareira foi colocada nessa linha. Com $n=12$, por exemplo, ela ocupa as colunas $4$ a $7$, e, com $n=100$, as colunas $30$ a $69$.
+
+
+Essa orientação, contudo, foi a principal dificuldade desta etapa, já que dela dependem tanto a posição da lareira quanto a leitura do mapa. Em primeiro lugar, o enunciado descreve as bordas com índices de $0$ a $n$, totalizando $(n+1)^2$ pontos, enquanto o esqueleto fornecido utiliza $n\times n$ pontos, com índices de $0$ a $n-1$; diante dessa diferença, optou-se por seguir o esqueleto. Em segundo lugar, a primeira escolha foi colocar a lareira na linha $0$ da matriz, o que inverteria o mapa, uma vez que o \texttt{show\_room.py} exibe a linha $n-1$ no topo. Por fim, tendo em vista que o teste à mão e a comparação entre CPU e GPU dependem dos mesmos índices, ambas as decisões foram fixadas antes das demais tarefas.
+
+\subsection{Iteração de Jacobi}\label{subsec:t1-jacobi}
+
+Uma vez inicializada a malha, a função \texttt{jacobi\_iteration} realiza as iterações utilizando as duas matrizes recebidas, \texttt{h} e \texttt{g}. Como apenas os pontos internos são recalculados, as bordas de \texttt{h} são copiadas para \texttt{g} antes do laço, de modo que as duas matrizes possuem as mesmas temperaturas fixas. Em seguida, a cada iteração, os pontos internos da matriz de destino recebem a média dos quatro vizinhos da matriz de origem. No pseudocódigo do enunciado, os novos valores são copiados de volta para \texttt{h} ao final de cada iteração; na implementação, diferentemente, essa cópia foi substituída pela troca dos ponteiros de origem e de destino, o que evita percorrer a malha uma segunda vez a cada iteração, como mostra a figura abaixo:
+
+\begin{figure}[H]
+    \vspace{0.3cm}
+    \small
+    \begin{verbatim}
+    for (int k = 0; k < iter; ++k) {
+        for (int i = 1; i < n-1; ++i)
+            for (int j = 1; j < n-1; ++j)
+                dst[i][j] = 0.25 * (src[i-1][j] + src[i+1][j]
+                                  + src[i][j-1] + src[i][j+1]);
+        double **tmp = src;
+        src = dst;
+        dst = tmp;
+    }
+    if (src != h)
+        for (int i = 0; i < n; ++i)
+            memcpy(h[i], src[i], n * sizeof(double));
+    \end{verbatim}
+    \caption{Laço da iteração de Jacobi, com troca de ponteiros entre as matrizes.}
+    \label{fig:jacobi-cpu}
 \end{figure}
+
+Essa troca, contudo, tem uma consequência: sempre que o número de iterações é ímpar, o resultado mais recente fica em \texttt{g}. Como o arquivo \texttt{room.txt} é gravado a partir de \texttt{h}, nesse caso o resultado é copiado uma única vez para \texttt{h} ao final, como mostram as últimas linhas da figura. Por fim, quanto à medição, o tempo de execução é obtido com \texttt{clock\_gettime} e o relógio \texttt{CLOCK\_MONOTONIC}, considerando somente o laço de iterações, sem a inicialização e a gravação do arquivo.
+
+\subsection{Iteração de Gauss-Seidel}\label{subsec:t1-gs}
+
+Além da iteração de Jacobi, e conforme a nota do enunciado, também foi implementada a iteração de Gauss-Seidel, selecionada pela opção \texttt{-{}-gs}. Diferentemente do Jacobi, nela a matriz é atualizada no próprio lugar: os pontos são percorridos por linhas e colunas em ordem crescente, de modo que o cálculo de cada ponto já utiliza os valores atualizados da linha anterior e da coluna à esquerda. Segundo o enunciado, essa iteração converge mais rapidamente, mas pode ser difícil de implementar na GPU, pois implica um cálculo sequencial --- já que cada ponto depende de valores calculados na mesma iteração. Ainda assim, o enunciado indica que ela deve ser utilizada como referência no cálculo dos \textit{speedups}, o que é feito na \Cref{sec:result}.
+
+As versões em CUDA, descritas nas \Cref{sec:tarefa2,sec:tarefa3}, por sua vez, também precisam calcular a distribuição no host para comparar os resultados. Com esse objetivo, o arquivo contém, além das funções pedidas, três rotinas que operam sobre um vetor de $n^2$ posições: as iterações de Jacobi e de Gauss-Seidel e a comparação ponto a ponto entre duas malhas, que são reaproveitadas por essas versões.
+
+\subsection{Verificação}\label{subsec:t1-verif}
+
+Com a implementação concluída, restava verificar se os valores calculados estavam corretos. Para isso, a primeira verificação consistiu em um teste à mão com $n=12$, observando os pontos logo abaixo do meio da lareira, com o interior começando a $0\,^\circ$C. Na primeira iteração, o ponto $(10,6)$ é o único dos dois que possui um vizinho aquecido, a lareira, e, portanto, recebe $(100+0+0+0)/4=25\,^\circ$C. Já na segunda, como seus vizinhos laterais, também abaixo da lareira, receberam $25\,^\circ$C na iteração anterior, ele passa a valer $(100+0+25+25)/4=37{,}5\,^\circ$C, enquanto o ponto $(9,6)$, logo abaixo, recebe $25/4=6{,}25\,^\circ$C. A \Cref{tab:teste-mao} abaixo mostra que o programa reproduz esses valores:
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{l|rr}
+        Ponto & Após 1 iteração & Após 2 iterações \\
+        \hline
+        $(10,6)$, logo abaixo da lareira & 25,00 & 37,50 \\
+        $(9,6)$, duas linhas abaixo da lareira & 0,00 & 6,25 \\
+    \end{tabular}
+    \caption{Temperaturas ($^\circ$C) obtidas no teste à mão, com $n=12$.}
+    \label{tab:teste-mao}
+\end{table}
+
+Além de conferir os valores, esse teste permite identificar dois erros comuns. Por um lado, se o ponto $(10,6)$ não valesse 25 após a primeira iteração, algum vizinho já teria sido atualizado na mesma iteração, isto é, a matriz estaria sendo atualizada no próprio lugar. Por outro lado, se ele repetisse esse valor após a segunda, a segunda iteração estaria lendo a matriz inicial, ou seja, a troca das matrizes não estaria ocorrendo.
+
+Verificados os primeiros passos, o programa foi executado, em seguida, com $n=100$ e 1.000 iterações, a mesma configuração da Figura~3 do enunciado, de modo a comparar o resultado com o mapa esperado. A \Cref{fig:mapa-t1} abaixo apresenta o mapa de calor gerado pelo \texttt{show\_room.py} a partir do arquivo \texttt{room.txt}:
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.62\textwidth]{Secoes/images/mapa_t1.png}
+    \caption{Mapa de calor após 1.000 iterações de Jacobi, com $n=100$.}
+    \label{fig:mapa-t1}
+\end{figure}
+
+Assim como na figura do enunciado, o calor da lareira se concentra na parte superior do quarto, enquanto o centro permanece mais frio que as paredes. Em números, a menor temperatura da malha foi de $3{,}01\,^\circ$C, no ponto $(43,49)$, e o ponto central $(50,50)$ atingiu $3{,}68\,^\circ$C. Com o mesmo número de iterações, por sua vez, a versão com Gauss-Seidel levou esse ponto a $13{,}68\,^\circ$C. Como o interior parte de $0\,^\circ$C e é aquecido pelas bordas ao longo das iterações, esse valor maior indica que o Gauss-Seidel avançou mais em direção ao estado estacionário, o que está de acordo com a convergência mais rápida indicada pelo enunciado.

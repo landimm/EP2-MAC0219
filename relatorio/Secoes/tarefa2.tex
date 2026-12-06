@@ -1,31 +1,84 @@
 \section{TAREFA 2 --- IMPLEMENTAÇÃO EM CUDA}\label{sec:tarefa2}
-Usamos blocos de $t\times t$ threads e uma grade de $b\times b$ blocos. Quando $b=0$, o programa escolhe $\lceil n/t\rceil$ blocos por dimensão. Cada thread começa em um ponto interno determinado por seus índices globais, associando o eixo $x$ às colunas. Ela percorre as duas dimensões com passo $bt$. Isso particiona os índices por resto da divisão e mantém a cobertura mesmo quando $bt<n$. O limite superior exclui as bordas e evita acessos fora da malha.
 
-As duas matrizes da GPU recebem as mesmas condições iniciais. Cada lançamento calcula uma iteração de Jacobi e o host troca os ponteiros antes do próximo lançamento. Os lançamentos ocorrem no mesmo fluxo CUDA, o que preserva a dependência entre iterações.
+Esta seção, por sua vez, descreve a versão em CUDA, desenvolvida no arquivo \texttt{heat\_cuda.cu}, seguindo a ordem dos itens do enunciado. Primeiro, apresenta-se a organização geral do programa; em seguida, a rotina de cálculo apenas no host, a verificação entre CPU e GPU, a organização dos blocos e da grade e a medição de tempo; por fim, descrevem-se os experimentos realizados, cujos resultados são discutidos na \Cref{sec:result}.
 
-Após inicializar o contexto CUDA, usamos quatro eventos para delimitar as duas cópias de entrada, o conjunto de lançamentos e a cópia de saída. Sincronizamos o último evento antes de consultar os tempos. No host usamos relógio monotônico para os laços de Jacobi e Gauss--Seidel. O programa registra os tempos em milissegundos e compara a GPU com Jacobi ponto a ponto, registrando o maior erro absoluto e suas coordenadas. O limite de aceitação é $10^{-9}$. Os dois tempos de CPU permitem calcular o speedup usando cada referência, incluindo ou excluindo as transferências.
+\subsection{Visão geral da implementação}\label{subsec:t2-visao}
 
-\subsection{Validação e desempenho na vegeta}
-As seis execuções de validação e a primeira repetição de cada uma das 11 configurações apresentaram erro máximo zero ao comparar todas as células com o Jacobi da CPU. Os casos incluem $n=1000$ com $t=16$ e $n=1024$ com apenas $2\times2$ blocos de $8\times8$ threads. Os mapas gravados pelos dois executáveis também coincidiram para $n=12$ após zero, uma e duas iterações e para $n=100$ após mil.
+Como ponto de partida, a versão em CUDA foi construída a partir de uma cópia do programa sequencial e passou a ser executada como \texttt{heat\_cuda n iter t b}, em que $t$ é o número de threads por dimensão do bloco e $b$ é o número de blocos por dimensão da grade. Além desses argumentos, foram acrescentadas duas opções: \texttt{-{}-no-cpu}, que omite as rotinas de CPU e a verificação, e \texttt{-{}-room}, que grava o arquivo \texttt{room.txt} a partir do resultado da GPU. Quanto à saída, cada execução imprime uma única linha no formato CSV, com os parâmetros, os tempos medidos e o resultado da verificação; dessa forma, os scripts de medição apenas acumulam essas linhas em um arquivo.
 
-A tabela resume mil iterações por configuração. Medimos a GPU três vezes e a CPU uma vez por configuração. $K$ é a mediana dos tempos do kernel e $T$ é a mediana das somas de cópia de entrada, kernel e cópia de saída de cada repetição. $J$ e $G$ são os tempos sequenciais de Jacobi e Gauss--Seidel, respectivamente. Os speedups comparam trabalho com número fixo de iterações. A velocidade de convergência dos métodos pode diferir.
+Já no device, a malha é armazenada em vetores simples de $n^2$ posições, nos quais o ponto $(i,j)$ ocupa a posição $i\cdot n+j$. Assim como na iteração de Jacobi da Tarefa 1, são utilizadas duas matrizes, que recebem a mesma inicialização no host antes de serem copiadas para o device; desse modo, as bordas estão presentes em ambas. A partir daí, cada lançamento do kernel calcula uma iteração, lendo de uma matriz e escrevendo na outra, e o host troca os ponteiros antes do lançamento seguinte. Com isso, as matrizes são copiadas uma única vez em cada sentido e permanecem na memória da GPU durante todas as iterações, o que segue a recomendação, vista em aula, de evitar transferências desnecessárias entre host e device.
 
-\begin{center}
-\small
-\begin{tabular}{rrr|rr|rrrr}
-$n$ & $t$ & $b$ & $K$ (ms) & $T$ (ms) & $J/K$ & $J/T$ & $G/K$ & $G/T$ \\ \hline
-512 & 8 & 64 & 15,33 & 16,17 & 8,24 & 7,81 & 32,02 & 30,34 \\
-512 & 16 & 32 & 15,04 & 15,87 & 8,33 & 7,90 & 32,63 & 30,92 \\
-512 & 32 & 16 & 22,19 & 23,03 & 5,66 & 5,46 & 22,12 & 21,31 \\
-1024 & 8 & 128 & 55,04 & 57,69 & 10,11 & 9,65 & 36,36 & 34,70 \\
-1024 & 16 & 64 & 52,95 & 55,61 & 10,55 & 10,05 & 37,80 & 35,99 \\
-1024 & 32 & 32 & 78,68 & 81,35 & 7,03 & 6,80 & 25,45 & 24,61 \\
-2048 & 8 & 256 & 212,10 & 222,32 & 15,33 & 14,63 & 38,29 & 36,52 \\
-2048 & 16 & 128 & 203,02 & 212,91 & 16,11 & 15,36 & 40,06 & 38,20 \\
-2048 & 32 & 64 & 292,38 & 302,28 & 11,97 & 11,57 & 27,78 & 26,87 \\
-1024 & 16 & 8 & 67,21 & 69,92 & 8,32 & 7,99 & 29,78 & 28,63 \\
-2048 & 32 & 4 & 327,88 & 337,79 & 9,84 & 9,56 & 24,79 & 24,06 \\
-\end{tabular}
-\end{center}
+Por fim, para compilar as versões, o \texttt{Makefile} gera os três executáveis do EP e permite escolher a arquitetura da GPU pela variável \texttt{CUDA\_ARCH}, cujo valor padrão é \texttt{native}. Na \texttt{vegeta}, em particular, utilizou-se \texttt{sm\_86}, como descrito na \Cref{sec:intro}.
 
-Entre os tamanhos testados com grade automática, os blocos $16\times16$ tiveram o menor tempo nos três tamanhos de malha. Para $n=2048$, o kernel levou cerca de 203 ms e as três etapas somadas cerca de 213 ms. Reduzir a grade de $64\times64$ para $8\times8$ blocos com $n=1024$ e $t=16$ elevou o tempo mediano do kernel de 52,95 para 67,21 ms. O percurso por passos manteve a cobertura, mas distribuiu o mesmo trabalho entre menos blocos.
+\subsection{Rotina de cálculo apenas no host}\label{subsec:t2-host}
+
+Embora o cálculo principal ocorra na GPU, o programa mantém as rotinas de CPU da Tarefa 1, adaptadas para um vetor de $n^2$ posições: a inicialização, a iteração de Jacobi e a iteração de Gauss-Seidel. Quando a opção \texttt{-{}-no-cpu} não é utilizada, as duas iterações são executadas no host, cada uma sobre uma cópia recém-inicializada da malha, e apenas os seus laços são cronometrados com o relógio \texttt{CLOCK\_MONOTONIC}. O resultado do Gauss-Seidel, contudo, não é utilizado em nenhum outro lugar do programa, de modo que o compilador poderia identificar esse laço como código morto e eliminá-lo. Para evitar isso, um ponto desse resultado é lido, ao final, por meio de uma variável \texttt{volatile}.
+
+\subsection{Verificação entre CPU e GPU}\label{subsec:t2-verif}
+
+Depois que o resultado é copiado de volta para o host, resta confirmar que ele coincide com o da CPU. Para isso, a função \texttt{compare} percorre todos os pontos da malha e calcula o maior erro absoluto entre a GPU e o Jacobi da CPU, registrando também a posição em que ele ocorre. A execução é considerada correta quando esse erro não ultrapassa $10^{-9}$, e o resultado da verificação aparece nas últimas colunas da linha CSV. Vale notar que a comparação é feita com o Jacobi, e não com o Gauss-Seidel, porque apenas o Jacobi realiza as mesmas operações que o kernel e, portanto, deve produzir os mesmos valores.
+
+Além dessa comparação automática, os testes de aceitação foram reunidos no script \texttt{verificar\_t1\_t2.sh}. Primeiro, para $n=12$, com zero, uma e duas iterações, e para $n=100$, com 1.000 iterações, os arquivos \texttt{room.txt} gravados pelo \texttt{heat} e pelo \texttt{heat\_cuda} foram comparados com o comando \texttt{cmp} e coincidiram; com $n=12$, o script também confere os valores do teste à mão da \Cref{tab:teste-mao}. Depois, foram testados os dois casos em que a cobertura da malha é mais delicada: um em que $n$ não é múltiplo de $t$, com $n=1000$ e $t=16$, e outro com apenas $2\times2$ blocos de $8\times8$ threads para $n=1024$. Em todas essas execuções, assim como na primeira repetição de cada configuração da \Cref{sec:result}, o erro máximo foi zero, isto é, os resultados da GPU e da CPU coincidiram em todos os pontos.
+
+\subsection{Blocos e grade bidimensionais}\label{subsec:t2-grade}
+
+Quanto à organização das threads, os blocos possuem $t\times t$ threads e a grade possui $b\times b$ blocos, com $1\leq t\leq 32$, já que, como visto em aula, um bloco pode ter no máximo 1.024 threads. Quando $b=0$, por sua vez, o programa escolhe $\lceil n/t\rceil$ blocos por dimensão, o suficiente para que cada thread fique responsável por um ponto. Além disso, para evitar lançamentos inválidos, os valores de $t$ e $b$ são comparados com os limites informados pela GPU, e argumentos fora desses limites geram uma mensagem de uso e o término do programa com erro.
+
+Como o valor de $b$ é escolhido pela linha de comando, porém, a grade pode ter menos threads que pontos, isto é, $b\cdot t<n$. Para que o kernel funcione também nesse caso, cada thread percorre a malha com passo igual ao número total de threads em cada dimensão, como mostra a figura abaixo:
+
+\begin{figure}[H]
+    \vspace{0.3cm}
+    \footnotesize
+    \begin{verbatim}
+__global__ void jacobi_kernel(const double *h, double *g, int n)
+{
+    const size_t row = size_t(blockIdx.y) * blockDim.y + threadIdx.y + 1;
+    const size_t col = size_t(blockIdx.x) * blockDim.x + threadIdx.x + 1;
+    const size_t end = size_t(n - 1);
+    for (size_t i = row; i < end; i += size_t(gridDim.y) * blockDim.y)
+        for (size_t j = col; j < end; j += size_t(gridDim.x) * blockDim.x) {
+            const size_t p = i * n + j;
+            g[p] = 0.25 * (h[p-n] + h[p+n] + h[p-1] + h[p+1]);
+        }
+}
+    \end{verbatim}
+    \caption{Kernel da iteração de Jacobi, com percurso por passos nas duas dimensões.}
+    \label{fig:kernel}
+\end{figure}
+
+No início do kernel, cada thread calcula seus índices globais a partir de \texttt{blockIdx}, \texttt{blockDim} e \texttt{threadIdx}, como visto em aula, deslocados de uma unidade para começar no primeiro ponto interno. A partir desses índices, ela avança $b\cdot t$ linhas e $b\cdot t$ colunas por vez; como as threads começam em posições consecutivas e avançam com o mesmo passo, cada ponto interno é calculado por exatamente uma thread, e nenhum deixa de ser calculado. Já o limite superior \texttt{n - 1} exclui as bordas e evita acessos fora da malha; assim, quando $n$ não é múltiplo de $t$, as threads que sobram simplesmente ficam ociosas.
+
+Resta, por fim, decidir qual eixo do bloco corresponde a qual eixo da malha. Como a malha é armazenada por linhas, o eixo $x$ do bloco foi associado às colunas; dessa forma, threads vizinhas de um mesmo warp acessam posições vizinhas da mesma linha, o que, como visto em aula, permite acessos coalescidos à memória global, em que uma única transação atende várias threads.
+
+\subsection{Medição de tempo}\label{subsec:t2-tempo}
+
+Com o kernel definido, falta medir o tempo de cada etapa da execução. Antes de qualquer medição, o programa chama \texttt{cudaFree(0)}, que serve como aquecimento: a inicialização da GPU ocorre nessa chamada e, portanto, fica fora dos trechos medidos. Em seguida, quatro eventos CUDA delimitam as três etapas da execução na GPU, como mostra a figura abaixo: as duas cópias host $\rightarrow$ device, o conjunto de todos os lançamentos do kernel, com a troca de ponteiros, e a cópia device $\rightarrow$ host do resultado.
+
+\begin{figure}[H]
+    \vspace{0.3cm}
+    \small
+    \begin{verbatim}
+    cudaEventRecord(event[0]);
+    cudaMemcpy(h, initial.data(), bytes, cudaMemcpyHostToDevice);
+    cudaMemcpy(g, initial.data(), bytes, cudaMemcpyHostToDevice);
+    cudaEventRecord(event[1]);
+    for (int k = 0; k < iter; ++k) {
+        jacobi_kernel<<<dim3(b,b), dim3(t,t)>>>(h, g, n);
+        std::swap(h, g);
+    }
+    cudaEventRecord(event[2]);
+    cudaMemcpy(gpu.data(), h, bytes, cudaMemcpyDeviceToHost);
+    cudaEventRecord(event[3]);
+    cudaEventSynchronize(event[3]);
+    \end{verbatim}
+    \caption{Posição dos eventos CUDA em torno das cópias e dos lançamentos do kernel.}
+    \label{fig:eventos}
+\end{figure}
+
+Como visto em aula, o lançamento de um kernel é assíncrono, isto é, o host segue sem esperar a GPU terminar. Por isso, o programa aguarda o último evento antes de consultar os tempos, que são então calculados entre eventos consecutivos e registrados em milissegundos. Vale notar, ainda, que as verificações de erro foram omitidas da figura acima: no programa, todas as chamadas da API passam pela macro \texttt{CUDA\_CHECK}, e o erro de cada lançamento do kernel é consultado com \texttt{cudaGetLastError}. Os tempos de CPU, por sua vez, são medidos como descrito na \Cref{subsec:t2-host}.
+
+\subsection{Experimentos}\label{subsec:t2-exp}
+
+Com a implementação validada, o script de verificação passa a executar as configurações de $n$, $t$ e $b$ descritas na \Cref{sec:result}, com o número de iterações fixo em 1.000. Cada configuração é executada três vezes, mas apenas a primeira inclui as rotinas de CPU e a verificação; nas outras duas, utiliza-se a opção \texttt{-{}-no-cpu}, já que as rotinas de CPU são executadas depois das medições da GPU e apenas tornariam as repetições mais demoradas. Ao final, a descrição da máquina, os testes de aceitação e as medições são gravados em um único arquivo compactado, cujos tempos e \textit{speedups} em relação à versão sequencial são discutidos na \Cref{subsec:speedup-cuda}.
+
+A execução desses experimentos na \texttt{vegeta}, contudo, envolveu duas dificuldades de ambiente. A primeira foi que o compilador \texttt{nvcc} não estava no caminho padrão do sistema, de modo que foi necessário indicá-lo explicitamente, junto com a arquitetura \texttt{sm\_86}, como registrado no \texttt{README} do repositório. A segunda, por sua vez, envolveu a leitura dos valores do \texttt{room.txt} pelo \texttt{awk}, que depende do separador decimal configurado no sistema; para contorná-lo, o script de verificação passou a fixar a localidade \texttt{C}.

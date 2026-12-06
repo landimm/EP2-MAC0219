@@ -1,37 +1,105 @@
 \section{DISCUSSÃO DOS RESULTADOS}\label{sec:result}
 
-\subsection{Visão geral dos testes}
+Esta seção reúne os experimentos de desempenho das Tarefas 2 e 3. Primeiro, definem-se as configurações testadas e as métricas utilizadas; em seguida, discutem-se os \textit{speedups} da versão em CUDA em relação às versões sequenciais e, depois, o efeito do corpo quente sobre o desempenho; por fim, registram-se os limites das medições.
 
-% TODO: script experimentos.sh, as 11 configurações (n, t, b), iterações fixas em 1.000,
-% 3 execuções por configuração e uso da mediana. Formato do resultados.csv.
+\subsection{Visão geral dos testes}\label{subsec:visao-testes}
+
+Para avaliar o desempenho das versões em CUDA, os experimentos utilizaram malhas com $n\in\{512,1024,2048\}$ e blocos com $t\in\{8,16,32\}$, ou seja, de 64, 256 e 1.024 threads, com a grade escolhida automaticamente ($b=\lceil n/t\rceil$). A essas nove configurações, por sua vez, foram acrescentadas duas com grades propositalmente pequenas, $n=1024$ com $t=16$ e $b=8$ e $n=2048$ com $t=32$ e $b=4$, nas quais $b\cdot t<n$ e, portanto, cada thread calcula vários pontos. Em todas as configurações, o número de iterações foi fixado em 1.000.
+
+Como os tempos variam entre execuções, cada configuração foi executada três vezes. Para a GPU, foram consideradas as medianas de $K$, o tempo de todos os lançamentos do kernel, e de $T$, a soma das cópias host $\rightarrow$ device, do kernel e da cópia device $\rightarrow$ host em cada repetição. Já os tempos de CPU, $J$ para o Jacobi e $G$ para o Gauss-Seidel, foram medidos uma única vez por configuração, na execução que inclui a verificação. A partir desses tempos, o \textit{speedup} em relação a uma versão sequencial de tempo $T_{\text{seq}}$ é definido por
+\[
+S_K=\frac{T_{\text{seq}}}{K} \qquad\text{e}\qquad S_T=\frac{T_{\text{seq}}}{T},
+\]
+\noindent em que $S_K$ considera apenas o cálculo na GPU, enquanto $S_T$ inclui também as transferências de dados. Por fim, como o enunciado indica o Gauss-Seidel como referência, mas é o Jacobi que realiza as mesmas operações que o kernel, os dois \textit{speedups} foram calculados tanto com $T_{\text{seq}}=J$ quanto com $T_{\text{seq}}=G$.
+
+Quanto à organização, as medições foram realizadas em duas etapas. Na primeira, com o script da Tarefa 2, foi medida apenas a versão sem corpo, cujos resultados aparecem na \Cref{subsec:speedup-cuda}. Na segunda, por sua vez, com o script da Tarefa 3, a versão sem corpo foi medida novamente, intercalada com a versão com corpo, para a comparação da \Cref{subsec:speedup-corpo}. Ao todo, as duas etapas somaram 33 e 66 execuções, respectivamente, e todas as execuções que incluem a verificação apresentaram erro máximo igual a zero.
 
 \subsection{Aceleração com CUDA (Tarefa 2)}\label{subsec:speedup-cuda}
 
-% TODO: speedup em relação ao sequencial (Gauss-Seidel e Jacobi),
-% só com o kernel e também com as transferências.
+Começando pela Tarefa 2, a \Cref{tab:speedup-cuda} abaixo resume os tempos da GPU e os \textit{speedups} da versão sem corpo, para as onze configurações:
 
-% \begin{table}[H]
-%     \centering
-%     \begin{tabular}{rrr|rr}
-%         $n$ & $t$ & $b$ & speedup (kernel) & speedup (total) \\
-%         \hline
-%         ... \\
-%     \end{tabular}
-%     \caption{...}
-%     \label{tab:speedup-cuda}
-% \end{table}
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{rrr|rr|rrrr}
+        $n$ & $t$ & $b$ & $K$ (ms) & $T$ (ms) & $J/K$ & $J/T$ & $G/K$ & $G/T$ \\
+        \hline
+        512 & 8 & 64 & 15,33 & 16,17 & 8,24 & 7,81 & 32,02 & 30,34 \\
+        512 & 16 & 32 & 15,04 & 15,87 & 8,33 & 7,90 & 32,63 & 30,92 \\
+        512 & 32 & 16 & 22,19 & 23,03 & 5,66 & 5,46 & 22,12 & 21,31 \\
+        1024 & 8 & 128 & 55,04 & 57,69 & 10,11 & 9,65 & 36,36 & 34,70 \\
+        1024 & 16 & 64 & 52,95 & 55,61 & 10,55 & 10,05 & 37,80 & 35,99 \\
+        1024 & 32 & 32 & 78,68 & 81,35 & 7,03 & 6,80 & 25,45 & 24,61 \\
+        2048 & 8 & 256 & 212,10 & 222,32 & 15,33 & 14,63 & 38,29 & 36,52 \\
+        2048 & 16 & 128 & 203,02 & 212,91 & 16,11 & 15,36 & 40,06 & 38,20 \\
+        2048 & 32 & 64 & 292,38 & 302,28 & 11,97 & 11,57 & 27,78 & 26,87 \\
+        1024 & 16 & 8 & 67,21 & 69,92 & 8,32 & 7,99 & 29,78 & 28,63 \\
+        2048 & 32 & 4 & 327,88 & 337,79 & 9,84 & 9,56 & 24,79 & 24,06 \\
+    \end{tabular}
+    \caption{Tempos medianos da GPU e \textit{speedups} da versão sem corpo, com 1.000 iterações.}
+    \label{tab:speedup-cuda}
+\end{table}
 
-% \begin{figure}[H]
-%     \centering
-%     \includegraphics[width=\textwidth]{Secoes/images/analise/....png}
-%     \caption{...}
-% \end{figure}
+\subsubsection{Tamanho da malha}
+
+Observando a tabela por tamanho de malha, nota-se, primeiro, que, fixado o tamanho do bloco, o \textit{speedup} cresce com $n$. Com blocos de $16\times16$ threads, por exemplo, a razão $J/K$ passa de 8,33 com $n=512$ para 16,11 com $n=2048$. Isso ocorre porque, ao dobrar $n$, o número de pontos é multiplicado por quatro, mas os tempos das duas versões não acompanham essa proporção da mesma forma: o tempo do kernel é multiplicado por 3,52 e por 3,83 nas duas duplicações, enquanto o do Jacobi da CPU é multiplicado por 4,46 e por 5,85. Na GPU, portanto, o tempo por ponto diminui à medida que a malha cresce, o que está de acordo com o que foi visto em aula: a GPU é voltada à vazão e, por isso, é mais bem aproveitada quanto maior a quantidade de trabalho independente disponível.
+
+Para entender o que determina o custo do kernel, por sua vez, convém observar a relação entre cálculo e acesso à memória. Para cada ponto, o kernel lê quatro vizinhos e escreve um valor, isto é, acessa 40 bytes, enquanto realiza apenas quatro operações de ponto flutuante, três somas e uma multiplicação. Isso corresponde a cerca de 0,1 operação por byte, valor próximo ao da soma de vetores vista em aula, que, por ter baixa intensidade aritmética, é limitada pelos acessos à memória, e não pelo cálculo. Pelo mesmo motivo, o custo do kernel tende a ser dominado pelas leituras e escritas na memória global, observação que é retomada na \Cref{subsec:speedup-corpo}.
+
+\subsubsection{Tamanho do bloco}
+
+Diferentemente do tamanho da malha, o tamanho do bloco não apresentou uma tendência única. Em todos os tamanhos de malha, os blocos de $16\times16$ threads apresentaram o menor tempo, seguidos de perto pelos de $8\times8$, enquanto os de $32\times32$ foram de 44\% a 49\% mais lentos que os de $16\times16$. Essa diferença, contudo, não se deve à quantidade de trabalho: como a grade é ajustada automaticamente, as três configurações de cada malha lançam aproximadamente o mesmo número total de threads, e cada thread calcula um único ponto. Assim, o que muda é apenas a forma como as threads são agrupadas em blocos, e os experimentos realizados não permitem identificar por que esse agrupamento afeta o tempo.
+
+\subsubsection{Grades pequenas}
+
+As duas configurações com $b\cdot t<n$, por sua vez, servem a dois propósitos. Em primeiro lugar, elas confirmam que o percurso por passos mantém a cobertura da malha, já que ambas produziram o mesmo resultado que a CPU. Em segundo lugar, mostram o custo de utilizar poucas threads: com $n=1024$ e $t=16$, reduzir a grade de $64\times64$ para $8\times8$ blocos aumentou o tempo do kernel de 52,95 para 67,21 ms, ou seja, em 27\%, e, com $n=2048$ e $t=32$, reduzir a grade de $64\times64$ para $4\times4$ blocos aumentou o tempo de 292,38 para 327,88 ms, ou seja, em 12\%. Em ambos os casos, a grade passa a ter 16.384 threads, e cada thread calcula cerca de 64 e 256 pontos, respectivamente. Esse aumento pode ser entendido a partir do que foi visto em aula: os blocos de uma grade são distribuídos entre os multiprocessadores (SMs) da GPU, que alternam entre os warps disponíveis para esconder a latência da memória global. Com menos blocos e menos threads, portanto, há menos warps para essa alternância, o que é coerente com o aumento observado.
+
+\subsubsection{Transferências entre host e device}
+
+Até aqui, foram considerados apenas os tempos do kernel; incluídas as transferências, contudo, os \textit{speedups} mudam pouco. As cópias entre host e device representaram de 2,9\% a 5,3\% do tempo total $T$, de modo que as razões $J/T$ e $G/T$ ficam próximas de $J/K$ e $G/K$. Com $n=2048$, por exemplo, as duas cópias host $\rightarrow$ device, de 32 MiB cada, levaram cerca de 6,6 ms, e a cópia de volta, cerca de 3,3 ms, o que corresponde a aproximadamente 10 GB/s nos dois sentidos, valor da mesma ordem dos cerca de 12 GB/s do barramento PCIe vistos em aula. Essa participação é pequena porque, como descrito na \Cref{subsec:t2-visao}, as matrizes são transferidas uma única vez em cada sentido e permanecem na memória da GPU durante as 1.000 iterações. Com poucas iterações, entretanto, a situação se inverte: no teste de aceitação com $n=1000$ e apenas 10 iterações, as cópias levaram 2,53 ms e o kernel, 0,53 ms, ou seja, as transferências corresponderam a 83\% do tempo da GPU.
+
+\subsubsection{Referência sequencial}
+
+Resta, por fim, comparar as duas referências sequenciais. As razões em relação ao Gauss-Seidel são maiores que as razões em relação ao Jacobi, já que, com o mesmo número de iterações, o Gauss-Seidel foi de 2,3 a 3,9 vezes mais lento que o Jacobi na CPU. Essa comparação, contudo, favorece a GPU: conforme o enunciado e como observado na \Cref{subsec:t1-verif}, o Gauss-Seidel converge mais rapidamente e, portanto, precisaria de menos iterações para atingir a mesma precisão. Assim, as razões $G/K$ e $G/T$ comparam o custo de um mesmo número de iterações, e não o tempo necessário para atingir o estado estacionário, que exigiria um critério de parada baseado na diferença entre iterações sucessivas.
 
 \subsection{Efeito do corpo quente (Tarefa 3)}\label{subsec:speedup-corpo}
 
-% TODO: razão sem corpo / com corpo com os mesmos parâmetros (kernel e total)
-% e a explicação: divergência de warps contra o número menor de células calculadas.
+Passando à Tarefa 3, a versão com corpo foi comparada com a da tarefa anterior por meio da razão entre os tempos medianos sem corpo ($K_s$ e $T_s$) e com corpo ($K_c$ e $T_c$), medidos na mesma sessão:
+\[
+S_{\text{corpo}}=\frac{K_s}{K_c},
+\]
+\noindent e, analogamente, $T_s/T_c$ para o tempo total. Desse modo, um valor acima de 1 indica que a versão com corpo foi mais rápida. A \Cref{tab:efeito-corpo} abaixo apresenta essas razões para as onze configurações:
+
+\input{Secoes/tabelas_t3}
+
+Nota-se, inicialmente, que as razões do tempo total coincidem, até a segunda casa decimal, com as do kernel, o que é esperado, já que as cópias entre host e device transferem a mesma quantidade de dados nas duas versões. Por isso, a análise a seguir considera apenas o kernel. A \Cref{fig:kernel-t3} abaixo mostra os tempos do kernel das duas versões em função do tamanho do bloco, para as configurações com grade automática:
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{Secoes/images/analise/kernel_t3.png}
+    \caption{Tempo mediano do kernel com e sem corpo, com grade automática e 1.000 iterações.}
+    \label{fig:kernel-t3}
+\end{figure}
+
+Nessa figura, as curvas das duas versões praticamente se sobrepõem, e o efeito do tamanho do bloco discutido na \Cref{subsec:speedup-cuda} se repete com o corpo. Como as diferenças entre as versões são pequenas demais para serem vistas nessa escala, a \Cref{fig:efeito-corpo} abaixo apresenta, em vez dos tempos, a razão $K_s/K_c$ de cada configuração:
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{Secoes/images/analise/efeito_corpo.png}
+    \caption{Razão entre os tempos medianos do kernel sem e com corpo. A linha tracejada indica tempos iguais.}
+    \label{fig:efeito-corpo}
+\end{figure}
+
+Com blocos de $8\times8$ e $16\times16$ threads, a versão com corpo foi de 2\% a 3\% mais rápida em todos os tamanhos de malha. Para avaliar esse ganho, convém compará-lo com o tamanho do corpo: ele ocupa cerca de 4\% dos pontos internos (\Cref{tab:corpo}), e, tendo em vista que o custo do kernel é dominado pelos acessos à memória, a redução esperada no tempo é de, no máximo, cerca de 4\%, o que corresponde a uma razão de aproximadamente 1,04. Os valores observados, portanto, ficam próximos desse limite sem atingi-lo, e dois fatores da implementação contribuem para isso. Primeiro, os vizinhos do corpo continuam lendo os valores do corpo, de modo que nem todos os acessos associados a esses pontos são eliminados. Segundo, o teste \texttt{is\_body} é avaliado em todos os pontos, inclusive nos 96\% que são calculados normalmente, o que acrescenta multiplicações e comparações ao trabalho de cada thread.
+
+Além disso, seria possível esperar que o \texttt{if} introduzisse um custo de divergência. Como visto em aula, as threads de um warp executam a mesma instrução e, quando seguem caminhos diferentes, os caminhos são executados em turnos. No kernel com corpo, porém, isso ocorre apenas nos warps que atravessam o contorno do corpo; e, mesmo nesses warps, como o caminho das threads que estão no corpo é vazio, essas threads apenas ficam ociosas enquanto as demais calculam seus pontos, sem que um segundo trecho de código precise ser executado. Esses warps, de todo modo, são poucos: com $n=2048$ e blocos de $16\times16$ threads, por exemplo, cada warp cobre $16\times2$ pontos, e apenas algumas centenas dos cerca de 131 mil warps de cada iteração atravessam o contorno.
+
+Com blocos de $32\times32$ threads, por outro lado, a versão com corpo foi até 4\% mais lenta, com razões entre 0,96 e 1,00 nas configurações com grade automática. Essas diferenças, porém, são da mesma ordem da variação entre repetições dessas configurações: com $n=2048$ e $t=32$, por exemplo, os três tempos do kernel com corpo variaram entre 306,96 e 318,54 ms. As duas configurações com grade pequena, por sua vez, apresentaram razões de 1,00 e 1,04, e também ficam dentro dessa faixa.
+
+Portanto, deixar de calcular os pontos do corpo reduz o trabalho na mesma proporção que o tamanho do corpo; como essa proporção é pequena, contudo, o ganho de desempenho fica limitado a poucos pontos percentuais e, com blocos de $32\times32$ threads, não se distingue da variação das medições.
 
 \subsection{Variabilidade e limites das medições}
 
-% TODO
+Por fim, convém registrar os limites dessas medições. As três repetições de cada configuração permitem identificar a mediana, mas não estimar intervalos de confiança com precisão; além disso, os tempos de CPU foram medidos uma única vez por configuração. Quanto à dispersão, em 24 dos 33 conjuntos de repetições, a diferença entre o maior e o menor tempo do kernel foi inferior a 2\%; nos demais, concentrados nas configurações com blocos de $32\times32$ threads ou com grade pequena, ela chegou a 5,5\%. Já as medianas da versão sem corpo, medida nas duas etapas, diferiram em até 1,8\% entre as sessões, valor da mesma ordem dos efeitos observados na \Cref{subsec:speedup-corpo}; por esse motivo, as duas versões foram comparadas dentro de uma mesma sessão.
+
+Além disso, como o número de iterações foi fixo e todas as medições ocorreram em uma única máquina, os resultados caracterizam o custo de 1.000 iterações na \texttt{vegeta}, sem garantir os mesmos \textit{speedups} em outras GPUs ou processadores.

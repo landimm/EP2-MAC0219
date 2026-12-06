@@ -1,33 +1,79 @@
 \section{TAREFA 3 --- CORPO QUENTE NO QUARTO}\label{sec:tarefa3}
-% Responsável: Pessoa 3 (heat_body.cu)
+
+Esta seção descreve a versão com um corpo quente no interior do quarto, desenvolvida no arquivo \texttt{heat\_body.cu} a partir da versão da Tarefa 2. Inicialmente, justificam-se a posição e o tamanho do corpo e apresenta-se a função que identifica seus pontos; em seguida, descrevem-se as modificações em relação à tarefa anterior, a verificação da nova versão e o experimento que compara seu desempenho com o da Tarefa 2, cujos resultados são discutidos na \Cref{subsec:speedup-corpo}.
 
 \subsection{Posição e tamanho do corpo}\label{subsec:t3-corpo}
 
-% TODO: justificar a escolha do corpo (quadrado de 4 m a 6 m no centro, a 37 °C) e a função is_body.
+Segundo o enunciado, o corpo quente tem temperatura fixa de $37\,^\circ$C, mas sua posição e seu tamanho devem ser escolhidos pela implementação. Assim, o corpo foi modelado como um quadrado de $2\times2$ metros no centro do quarto, a 4 metros de cada parede. Essa posição afasta o corpo das paredes e da lareira, de modo que o calor de cada um pode ser distinguido no mapa, enquanto o tamanho corresponde a cerca de $4\%$ da área do quarto. Além disso, como o corpo foi definido em metros, e não em índices, ele ocupa a mesma região do quarto para qualquer valor de $n$, como mostra a tabela abaixo:
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{r|rrr}
+        $n$ & Colunas do corpo & Pontos do corpo & Fração dos pontos internos \\
+        \hline
+        100  & 40 a 59     & $20\times20$   & 4,16\% \\
+        512  & 205 a 306   & $102\times102$ & 4,00\% \\
+        1024 & 410 a 613   & $204\times204$ & 3,98\% \\
+        2048 & 819 a 1228  & $410\times410$ & 4,02\% \\
+    \end{tabular}
+    \caption{Região ocupada pelo corpo para os tamanhos de malha utilizados. As linhas ocupadas coincidem com as colunas.}
+    \label{tab:corpo}
+\end{table}
+
+Definida a região, falta decidir, para cada ponto da malha, se ele pertence ao corpo. Essa regra foi concentrada na função \texttt{is\_body}, declarada como \texttt{\_\_host\_\_ \_\_device\_\_} para ser utilizada tanto pelas rotinas de CPU quanto pelo kernel. Nela, um ponto pertence ao corpo quando sua distância horizontal $10j/(n-1)$ até a parede esquerda e sua distância vertical $10(n-1-i)/(n-1)$ até a parede superior estão entre 4 e 6 metros.
+
+Implementar esse teste, contudo, foi a principal dificuldade desta etapa. A forma mais direta seria calcular as distâncias de cada ponto em ponto flutuante e compará-las com os limites em metros; a comparação entre CPU e GPU, porém, exige que o host e o device classifiquem exatamente os mesmos pontos, inclusive os próximos ao contorno do corpo, em que um arredondamento diferente mudaria a classificação. Por isso, as desigualdades foram reescritas apenas com inteiros, multiplicando-as por $(n-1)/2$: a condição $4\leq 10j/(n-1)\leq 6$, por exemplo, torna-se $2(n-1)\leq 5j\leq 3(n-1)$, e o mesmo vale para as linhas. Dessa forma, o teste é exato e não depende de arredondamentos, como mostra a função resultante na figura abaixo:
+
+\begin{figure}[H]
+    \vspace{0.3cm}
+    \small
+    \begin{verbatim}
+    __host__ __device__ inline int is_body(int i, int j, int n)
+    {
+        const long long m = n - 1, x = 5LL * j, y = 5LL * (m - i);
+        return x >= 2 * m && x <= 3 * m && y >= 2 * m && y <= 3 * m;
+    }
+    \end{verbatim}
+    \caption{Função que identifica os pontos do corpo quente.}
+    \label{fig:is-body}
+\end{figure}
+
+Nessa função, por precaução, os produtos são calculados com inteiros de 64 bits, de modo que valores como $5j$ e $3(n-1)$ não excedam o maior valor de um \texttt{int}, mesmo com malhas muito grandes.
 
 \subsection{Modificações em relação à Tarefa 2}\label{subsec:t3-mod}
 
-% TODO: como a CPU e o kernel deixam de calcular as células do corpo.
+Com a função definida, as modificações no restante do programa são pequenas. O arquivo \texttt{heat\_body.cu} é uma cópia do \texttt{heat\_cuda.cu}, com a mesma linha de comando, a mesma medição de tempo e o mesmo formato de saída; na linha CSV, a única diferença é a primeira coluna, que identifica a versão com corpo. Já a função \texttt{initialize} passou a atribuir $37\,^\circ$C aos pontos do corpo, depois de inicializar as paredes, a lareira e o interior. Como as duas matrizes da GPU recebem essa inicialização, o corpo está presente em ambas desde o início.
+
+Além disso, para que a temperatura não seja calculada nas dimensões do corpo, conforme pede o enunciado, a iteração de Jacobi na CPU, a iteração de Gauss-Seidel e o kernel passaram a ignorar esses pontos. No kernel, em particular, a única alteração é a primeira linha do laço interno, mostrada abaixo:
+\begin{verbatim}
+        if (is_body(int(i), int(j), n)) continue;
+\end{verbatim}
+\noindent Dessa forma, nenhuma thread escreve em um ponto do corpo, que, por isso, mantém os $37\,^\circ$C atribuídos na inicialização em todas as iterações, sem que seu valor precise ser calculado e depois sobrescrito.
 
 \subsection{Verificação}\label{subsec:t3-verif}
 
-% TODO: células do corpo a 37 °C exatos na CPU e na GPU, e mapas de calor com e sem corpo.
+A comparação com o Jacobi da CPU, herdada da Tarefa 2, continua válida nesta versão, já que as rotinas de CPU também ignoram o corpo. Contudo, ela não detecta um erro que afete igualmente as duas versões, como o corpo ser sobrescrito tanto na CPU quanto na GPU. Por isso, foi acrescentada a função \texttt{body\_intact}, que confere se todos os pontos do corpo valem exatamente $37\,^\circ$C; ela é aplicada ao resultado da GPU, ao Jacobi e ao Gauss-Seidel, e, caso algum ponto tenha sido alterado, o programa termina com erro. O script \texttt{experimentos.sh}, por sua vez, executa com o \texttt{heat\_body} os mesmos casos de aceitação da Tarefa 2: $n=12$ com zero, uma e duas iterações, $n=1000$ com $t=16$ e $n=1024$ com $2\times2$ blocos de $8\times8$ threads. Em todos eles, assim como na primeira repetição de cada configuração da \Cref{sec:result}, o erro máximo em relação à CPU foi zero, e o corpo permaneceu intacto.
 
-% \begin{figure}[H]
-%     \centering
-%     \begin{subfigure}{0.48\textwidth}
-%         \includegraphics[width=\textwidth]{Secoes/images/mapa_semcorpo.png}
-%         \caption{Sem corpo}
-%     \end{subfigure}
-%     \hfill
-%     \begin{subfigure}{0.48\textwidth}
-%         \includegraphics[width=\textwidth]{Secoes/images/mapa_comcorpo.png}
-%         \caption{Com corpo}
-%     \end{subfigure}
-%     \caption{Mapas de calor com $n = 100$ e 1.000 iterações.}
-%     \label{fig:mapas-corpo}
-% \end{figure}
+Além dos testes numéricos, o mesmo script gera os mapas das duas versões com $n=100$ e 1.000 iterações, a partir do resultado da GPU, e confere no arquivo gravado que todos os pontos do corpo valem 37. A \Cref{fig:mapas-corpo} abaixo compara os dois mapas:
 
-\subsection{Dificuldades}
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}{0.48\textwidth}
+        \includegraphics[width=\textwidth]{Secoes/images/mapa_semcorpo.png}
+        \caption{Sem corpo}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}{0.48\textwidth}
+        \includegraphics[width=\textwidth]{Secoes/images/mapa_comcorpo.png}
+        \caption{Com corpo}
+    \end{subfigure}
+    \caption{Mapas de calor gerados a partir do resultado da GPU, com $n=100$ e 1.000 iterações.}
+    \label{fig:mapas-corpo}
+\end{figure}
 
-% TODO
+No mapa da direita, o quadrado a $37\,^\circ$C aparece no centro do quarto, e o calor se espalha a partir dele para a região que, sem o corpo, era a mais fria. Por esse motivo, as escalas de cores dos dois mapas são diferentes: a menor temperatura da malha passa de $3{,}01\,^\circ$C, sem o corpo, para $15{,}37\,^\circ$C, com o corpo.
+
+\subsection{Experimento}\label{subsec:t3-exp}
+
+Verificada a correção, resta comparar o desempenho desta versão com o da tarefa anterior, como pede o enunciado. Para isso, o script \texttt{experimentos.sh} executa o \texttt{heat\_cuda} e o \texttt{heat\_body} nas mesmas configurações da Tarefa 2, com três repetições de cada uma e 1.000 iterações. Além disso, as execuções dos dois programas são intercaladas em uma mesma sessão, de modo que as duas versões são medidas nas mesmas condições da máquina. Em seguida, o script \texttt{analise.py} calcula as medianas e gera a tabela e os gráficos utilizados na \Cref{subsec:speedup-corpo}, além dos mapas da \Cref{fig:mapas-corpo}, produzidos com o \texttt{show\_room.py} fornecido.
