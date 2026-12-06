@@ -139,3 +139,16 @@ Na vegeta (RTX 3060), a rodada foi executada com os comandos abaixo. O script fi
 export PATH="/usr/local/cuda-13.0/bin:$PATH"
 NVCC=/usr/local/cuda-13.0/bin/nvcc CUDA_ARCH=sm_86 bash verificar_t1_t2.sh
 ```
+
+## Execução da Tarefa 3
+
+O `heat_body.cu` é uma cópia do `heat_cuda.cu` com um corpo a 37 °C entre 4 m e 6 m em x e em y. A função `is_body` decide quais células são do corpo usando só inteiros, e é a mesma no host e no kernel. O `initialize` grava 37 °C nessas células, e o Jacobi, o Gauss-Seidel e o kernel as pulam. O programa sai com erro se alguma célula do corpo deixar de valer exatamente 37 °C, na CPU ou na GPU. A coluna `versao` sai como `comcorpo`.
+
+Na máquina NVIDIA, execute `bash experimentos.sh`. O script compila `heat_cuda` e `heat_body`, valida o corpo, grava os mapas com n = 100 e mil iterações e mede as 11 configurações nos dois programas, com três repetições cada (66 linhas). Grava tudo em um ZIP identificado no terminal. Na vegeta, use os mesmos comandos das Tarefas 1 e 2:
+
+```bash
+export PATH="/usr/local/cuda-13.0/bin:$PATH"
+NVCC=/usr/local/cuda-13.0/bin/nvcc CUDA_ARCH=sm_86 bash experimentos.sh
+```
+
+Descompacte o ZIP em `dados/vegeta/t3/` e rode `python3 analise.py`. O script confere a validação, calcula as medianas e os speedups, grava as tabelas em `relatorio/Secoes/tabelas_t3.tex` e as figuras em `relatorio/Secoes/images/`. Os mapas de calor são gerados pelo `show_room.py` fornecido, sem alterá-lo.
