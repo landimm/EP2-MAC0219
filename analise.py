@@ -43,14 +43,11 @@ def summarize(rows):
     for key, rs in groups.items():
         if len(rs) != 3 or sum(r["ok"] == "1" for r in rs) != 1:
             fail(f"configuração {key} não tem 1 execução com CPU e 2 sem")
-        cpu = next(r for r in rs if r["ok"] == "1")
         out[key] = {
             "K": statistics.median(float(r["kernel_ms"]) for r in rs),
             "T": statistics.median(
                 float(r["h2d_ms"]) + float(r["kernel_ms"]) + float(r["d2h_ms"]) for r in rs
             ),
-            "J": float(cpu["cpu_jacobi_ms"]),
-            "G": float(cpu["cpu_gs_ms"]),
         }
     configs = list(dict.fromkeys(k[1:] for k in groups))
     for c in configs:
@@ -65,24 +62,6 @@ def num(v):
 
 def tables(s, configs):
     lines = [
-        "\\begin{table}[H]",
-        "\\centering",
-        "\\small",
-        "\\begin{tabular}{rrr|rr|rrrr}",
-        "$n$ & $t$ & $b$ & $K$ (ms) & $T$ (ms) & $J/K$ & $J/T$ & $G/K$ & $G/T$ \\\\ \\hline",
-    ]
-    for n, t, b in configs:
-        d = s[("comcorpo", n, t, b)]
-        lines.append(
-            f"{n} & {t} & {b} & {num(d['K'])} & {num(d['T'])} & {num(d['J'] / d['K'])} & "
-            f"{num(d['J'] / d['T'])} & {num(d['G'] / d['K'])} & {num(d['G'] / d['T'])} \\\\"
-        )
-    lines += [
-        "\\end{tabular}",
-        "\\caption{Speedup da versão com corpo em relação ao sequencial com corpo.}",
-        "\\label{tab:speedup-comcorpo}",
-        "\\end{table}",
-        "",
         "\\begin{table}[H]",
         "\\centering",
         "\\small",
