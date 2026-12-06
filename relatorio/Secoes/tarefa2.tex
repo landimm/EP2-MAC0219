@@ -4,3 +4,28 @@ Usamos blocos de $t\times t$ threads e uma grade de $b\times b$ blocos. Quando $
 As duas matrizes da GPU recebem as mesmas condições iniciais. Cada lançamento calcula uma iteração de Jacobi e o host troca os ponteiros antes do próximo lançamento. Os lançamentos ocorrem no mesmo fluxo CUDA, o que preserva a dependência entre iterações.
 
 Após inicializar o contexto CUDA, usamos quatro eventos para delimitar as duas cópias de entrada, o conjunto de lançamentos e a cópia de saída. Sincronizamos o último evento antes de consultar os tempos. No host usamos relógio monotônico para os laços de Jacobi e Gauss--Seidel. O programa registra os tempos em milissegundos e compara a GPU com Jacobi ponto a ponto, registrando o maior erro absoluto e suas coordenadas. O limite de aceitação é $10^{-9}$. Os dois tempos de CPU permitem calcular o speedup usando cada referência, incluindo ou excluindo as transferências.
+
+\subsection{Validação e desempenho na vegeta}
+As seis execuções de validação e a primeira repetição de cada uma das 11 configurações apresentaram erro máximo zero ao comparar todas as células com o Jacobi da CPU. Os casos incluem $n=1000$ com $t=16$ e $n=1024$ com apenas $2\times2$ blocos de $8\times8$ threads. Os mapas gravados pelos dois executáveis também coincidiram para $n=12$ após zero, uma e duas iterações e para $n=100$ após mil.
+
+A tabela resume mil iterações por configuração. Medimos a GPU três vezes e a CPU uma vez por configuração. $K$ é a mediana dos tempos do kernel e $T$ é a mediana das somas de cópia de entrada, kernel e cópia de saída de cada repetição. $J$ e $G$ são os tempos sequenciais de Jacobi e Gauss--Seidel, respectivamente. Os speedups comparam trabalho com número fixo de iterações. A velocidade de convergência dos métodos pode diferir.
+
+\begin{center}
+\small
+\begin{tabular}{rrr|rr|rrrr}
+$n$ & $t$ & $b$ & $K$ (ms) & $T$ (ms) & $J/K$ & $J/T$ & $G/K$ & $G/T$ \\ \hline
+512 & 8 & 64 & 15,33 & 16,17 & 8,24 & 7,81 & 32,02 & 30,34 \\
+512 & 16 & 32 & 15,04 & 15,87 & 8,33 & 7,90 & 32,63 & 30,92 \\
+512 & 32 & 16 & 22,19 & 23,03 & 5,66 & 5,46 & 22,12 & 21,31 \\
+1024 & 8 & 128 & 55,04 & 57,69 & 10,11 & 9,65 & 36,36 & 34,70 \\
+1024 & 16 & 64 & 52,95 & 55,61 & 10,55 & 10,05 & 37,80 & 35,99 \\
+1024 & 32 & 32 & 78,68 & 81,35 & 7,03 & 6,80 & 25,45 & 24,61 \\
+2048 & 8 & 256 & 212,10 & 222,32 & 15,33 & 14,63 & 38,29 & 36,52 \\
+2048 & 16 & 128 & 203,02 & 212,91 & 16,11 & 15,36 & 40,06 & 38,20 \\
+2048 & 32 & 64 & 292,38 & 302,28 & 11,97 & 11,57 & 27,78 & 26,87 \\
+1024 & 16 & 8 & 67,21 & 69,92 & 8,32 & 7,99 & 29,78 & 28,63 \\
+2048 & 32 & 4 & 327,88 & 337,79 & 9,84 & 9,56 & 24,79 & 24,06 \\
+\end{tabular}
+\end{center}
+
+Entre os tamanhos testados com grade automática, os blocos $16\times16$ tiveram o menor tempo nos três tamanhos de malha. Para $n=2048$, o kernel levou cerca de 203 ms e as três etapas somadas cerca de 213 ms. Reduzir a grade de $64\times64$ para $8\times8$ blocos com $n=1024$ e $t=16$ elevou o tempo mediano do kernel de 52,95 para 67,21 ms. O percurso por passos manteve a cobertura, mas distribuiu o mesmo trabalho entre menos blocos.

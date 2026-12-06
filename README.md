@@ -52,7 +52,7 @@ Cada um mexe só nos próprios arquivos. Se precisar de algo de outra pessoa que
 - **Saída:** cada execução imprime uma linha CSV com os parâmetros, os tempos (CPU, cópia para a GPU, kernel, cópia de volta) e o resultado da validação. Assim o script só junta as linhas num arquivo.
 - **Corpo quente:** um quadrado de 4 m a 6 m no centro da sala, a 37 °C. As células do corpo não são calculadas.
 - **Speedup:** usamos como referência um **Gauss-Seidel** na CPU, porque o enunciado pede isso. Para conferir se a GPU está certa, comparamos com o Jacobi na CPU.
-- **Máquina dos experimentos:** **[preencher]**. Todos os experimentos finais rodam nela.
+- **Máquina dos experimentos:** vegeta (Ryzen 7 5700G e GeForce RTX 3060).
 
 ## Pessoa 1 — Sequencial e validação
 
@@ -132,3 +132,10 @@ Depois testamos com `n` não múltiplo de `t` e com `b` pequeno.
 Usamos índices a partir de zero, n ≥ 2, iter ≥ 0, double e linha n−1 no topo. Em C, a matriz é contígua com uma tabela de ponteiros para manter as assinaturas do esqueleto. No CUDA, o índice é i*n+j. Cada executável é independente. O mapa usa seis casas decimais. A validação interna compara os doubles antes da gravação, com tolerância absoluta de 1e-9.
 
 Na máquina NVIDIA, execute `bash verificar_t1_t2.sh`. O script compila somente estas duas tarefas, compara os mapas dos dois executáveis, testa os casos de aceite e mede as 11 configurações sem corpo com três repetições. Grava o ambiente, o commit, a validação e o CSV em um ZIP identificado no terminal. Para escolher a arquitetura explicitamente, use, por exemplo, `CUDA_ARCH=sm_75 bash verificar_t1_t2.sh` em uma GPU de capacidade 7.5. O padrão do Makefile é native.
+
+Na vegeta (RTX 3060), a rodada foi executada com os comandos abaixo. O script fixa a localidade C para o awk interpretar os decimais do room.txt. Os dados da versão sem corpo estão em `dados/vegeta/t1_t2/`.
+
+```bash
+export PATH="/usr/local/cuda-13.0/bin:$PATH"
+NVCC=/usr/local/cuda-13.0/bin/nvcc CUDA_ARCH=sm_86 bash verificar_t1_t2.sh
+```

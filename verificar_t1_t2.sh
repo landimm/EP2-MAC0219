@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export LC_ALL=C
 cd "$(dirname "$0")"
 root=$PWD
 out=$(mktemp -d "${TMPDIR:-/tmp}/ep2-t1-t2.XXXXXX")
