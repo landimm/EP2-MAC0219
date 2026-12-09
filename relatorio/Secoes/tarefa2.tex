@@ -20,6 +20,15 @@ Depois que o resultado é copiado de volta para o host, resta confirmar que ele 
 
 Além dessa comparação automática, os testes de aceitação foram reunidos no script \texttt{verificar\_t1\_t2.sh}. Primeiro, para $n=12$, com zero, uma e duas iterações, e para $n=100$, com 1.000 iterações, os arquivos \texttt{room.txt} gravados pelo \texttt{heat} e pelo \texttt{heat\_cuda} foram comparados com o comando \texttt{cmp} e coincidiram; com $n=12$, o script também confere os valores do teste à mão da \Cref{tab:teste-mao}. Depois, foram testados os dois casos em que a cobertura da malha é mais delicada: um em que $n$ não é múltiplo de $t$, com $n=1000$ e $t=16$, e outro com apenas $2\times2$ blocos de $8\times8$ threads para $n=1024$. Em todas essas execuções, assim como na primeira repetição de cada configuração da \Cref{sec:result}, o erro máximo foi zero, isto é, os resultados da GPU e da CPU coincidiram em todos os pontos.
 
+Na mesma máquina, a figura abaixo mostra, por fim, uma execução da versão em CUDA e outra da versão com corpo, descrita na \Cref{sec:tarefa3}, ambas com $n=2048$ e blocos de $16\times16$ threads. Em cada linha, os quatro últimos campos, \texttt{0,0,0,1}, indicam erro máximo igual a zero em relação ao Jacobi da CPU e, portanto, verificação bem-sucedida.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{Secoes/images/evidencia_cuda.png}
+    \caption{Evidência da execução e da verificação das Tarefas 2 e 3 na GPU.}
+    \label{fig:evidencia-cuda}
+\end{figure}
+
 \subsection{Blocos e grade bidimensionais}\label{subsec:t2-grade}
 
 Quanto à organização das threads, os blocos possuem $t\times t$ threads e a grade possui $b\times b$ blocos, com $1\leq t\leq 32$, já que, como visto em aula, um bloco pode ter no máximo 1.024 threads. Quando $b=0$, por sua vez, o programa escolhe $\lceil n/t\rceil$ blocos por dimensão, o suficiente para que cada thread fique responsável por um ponto. Além disso, para evitar lançamentos inválidos, os valores de $t$ e $b$ são comparados com os limites informados pela GPU, e argumentos fora desses limites geram uma mensagem de uso e o término do programa com erro.
